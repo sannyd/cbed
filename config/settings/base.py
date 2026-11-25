@@ -25,7 +25,25 @@ DEBUG = env.bool("DJANGO_DEBUG", False)
 # http://en.wikipedia.org/wiki/List_of_tz_zones_by_name
 # though not all of them may be available with every OS.
 # In Windows, this must be set to your system time zone.
-TIME_ZONE = "UTC"
+#
+# V261125.1 — switched from "UTC" to "America/Los_Angeles" so that
+# rendered/derived times automatically follow PST/PDT across the DST
+# boundary instead of being pinned to UTC year-round.
+#
+# `USE_TZ = True` below is kept: Django still stores and computes in UTC
+# internally, and only converts to this zone for display and for
+# timezone-aware scheduled tasks. That means:
+#   - `timezone.now()` still returns a UTC-aware datetime (unchanged).
+#   - DRF still serializes datetimes with an explicit UTC offset
+#     (e.g. "-08:00" in winter, "-07:00" in summer) rather than a bare
+#     "Z", because Django 3.1+ uses `isoformat()` on the aware datetime.
+#   - The iOS client parses both offsets (its ISO8601 formatter handles
+#     "-08:00" and "-07:00"), so no client change is required.
+#
+# A fixed "PST" string would NOT be correct: it pins the offset at -08:00
+# and drifts by an hour for roughly eight months a year. Using the IANA
+# zone name lets the DST rules do the work.
+TIME_ZONE = "America/Los_Angeles"
 # https://docs.djangoproject.com/en/dev/ref/settings/#language-code
 LANGUAGE_CODE = "en-us"
 # https://docs.djangoproject.com/en/dev/ref/settings/#site-id
