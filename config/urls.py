@@ -3,9 +3,9 @@ from django.conf.urls import url
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.contrib.admin import AdminSite
-from django.urls import include, path
+from django.urls import include, path, re_path
 from django.views import defaults as default_views
-from django.views.generic import TemplateView, RedirectView
+from django.views.generic import RedirectView
 from drf_yasg import openapi
 from drf_yasg.views import get_schema_view
 from rest_framework import permissions
@@ -19,19 +19,56 @@ schema_view = get_schema_view(
     permission_classes=(permissions.AllowAny,),
 )
 
-AdminSite.site_header = "CBED administration"
-AdminSite.site_title = "CBED site admin"
-AdminSite.index_title = "CBED administration"
+AdminSite.site_header = "Bar Exam Drills administration"
+AdminSite.site_title = "Bar Exam Drills site admin"
+AdminSite.index_title = "Bar Exam Drills administration"
+
+# ---------------------------------------------------------------------------
+# Public web surface lockdown (2026-12-05)
+# ---------------------------------------------------------------------------
+# This host is the API backend for the Bar Exam Drills iOS app - the app
+# talks to https://api.barexamdrills.com/api and to nothing else. The web
+# pages that used to sit at the root of this host were Cookiecutter
+# boilerplate ("Use this document as a way to quick start any new project.")
+# plus allauth's signup/login forms, and were reachable by anyone on the
+# internet.
+#
+# The ONLY browser page that has to stay reachable is the password-reset
+# confirmation flow: cbed/authentication/serializers.py ->
+# ResetPasswordSerializer.save() builds the reset e-mail link with
+# reverse("account_reset_password_from_key"), i.e.
+#
+#     /accounts/password/reset/key/<uidb36>-<key>/
+#
+# so that prefix is excluded from the redirect below and the student can
+# still set a new password from the link in their inbox.
+#
+# Everything else under /accounts/ (signup, login, logout, e-mail
+# management, the "request a reset" form, e-mail confirmation) is redirected
+# to the marketing site, so nobody can reach the 500-erroring login form or
+# the Cookiecutter pages from this host.
+MARKETING_URL = "https://www.barexamdrills.com"
 
 urlpatterns = [
-    path("", TemplateView.as_view(template_name="pages/home.html"), name="home"),
+    # Redirect the root and about pages to the marketing site.
+    path("", RedirectView.as_view(url=MARKETING_URL, permanent=False), name="home"),
     path(
-        "about/", TemplateView.as_view(template_name="pages/about.html"), name="about"
+        "about/",
+        RedirectView.as_view(url=MARKETING_URL, permanent=False),
+        name="about",
     ),
     # Django Admin, use {% url 'admin:index' %}
     path(settings.ADMIN_URL, admin.site.urls),
     # User management
     path("users/", include("cbed.users.urls", namespace="users")),
+    # Redirect every allauth web page EXCEPT the password-reset key flow.
+    # The negative lookahead keeps /accounts/password/reset/key/... reachable
+    # so the reset e-mail link keeps working; allauth's own URL patterns and
+    # URL names remain the single source of truth below.
+    re_path(
+        r"^accounts/(?!password/reset/key/).*$",
+        RedirectView.as_view(url=MARKETING_URL, permanent=False),
+    ),
     path("accounts/", include("allauth.urls")),
     # Your stuff: custom urls includes go here
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

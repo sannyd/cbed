@@ -1,7 +1,7 @@
 {% extends "account/base.html" %}
 
 {% load i18n %}
-{% load account socialaccount %}
+{% load account %}
 {% load crispy_forms_tags %}
 
 {% block head_title %}{% trans "Sign In" %}{% endblock %}
@@ -10,29 +10,38 @@
 
 <h1>{% trans "Sign In" %}</h1>
 
-{% get_providers as socialaccount_providers %}
+{% comment %}
+  2026-12-05 — the social-account block was removed.
 
-{% if socialaccount_providers %}
-<p>{% blocktrans with site.name as site_name %}Please sign in with one
-of your existing third party accounts. Or, <a href="{{ signup_url }}">sign up</a>
-for a {{ site_name }} account and sign in below:{% endblocktrans %}</p>
+  This template used to open with:
 
-<div class="socialaccount_ballot">
+      {% load account socialaccount %}
+      {% get_providers as socialaccount_providers %}
 
-  <ul class="socialaccount_providers">
-    {% include "socialaccount/snippets/provider_list.html" with process="login" %}
-  </ul>
+  but "allauth.socialaccount" is NOT in INSTALLED_APPS (config/settings/base.py
+  has it commented out), so loading the socialaccount template library raised:
 
-  <div class="login-or">{% trans 'or' %}</div>
+      TemplateSyntaxError: 'socialaccount' is not a registered tag library
 
-</div>
+  and every request to /accounts/login/ returned a 500 "Ooops!!! 500" page.
+  SOCIALACCOUNT_ENABLED is False, so "get_providers" could never have
+  returned anything anyway — the whole block was dead code that could not
+  even be parsed.
 
-{% include "socialaccount/snippets/login_extra.html" %}
+  The page is now unreachable over the public web anyway: /accounts/ is
+  redirected to the marketing site, with the exception of the
+  password-reset key flow. It is kept correct so that it renders if it is
+  ever linked from an authenticated area (e.g. the admin), and so that
+  re-enabling it later does not resurrect the 500.
 
-{% else %}
+  NOTE: this must stay a comment block and NOT a multi-line {# ... #}
+  comment. Django 3.1's tag_re has no DOTALL flag, so a multi-line {# #}
+  comment is not recognised as a comment at all — it renders as literal
+  text AND any template tags inside it are executed.
+{% endcomment %}
+
 <p>{% blocktrans %}If you have not created an account yet, then please
 <a href="{{ signup_url }}">sign up</a> first.{% endblocktrans %}</p>
-{% endif %}
 
 <form class="login" method="POST" action="{% url 'account_login' %}">
   {% csrf_token %}

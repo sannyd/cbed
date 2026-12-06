@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8">
     <meta http-equiv="x-ua-compatible" content="ie=edge">
-    <title>{% block title %}CBED{% endblock title %}</title>
+    <title>{% block title %}Bar Exam Drills{% endblock title %}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Law App Backend">
-    <meta name="author" content="HungAnh hataketsu">
+    <meta name="description" content="Bar Exam Drills — bar exam prep for the iPad.">
+    <meta name="author" content="Bar Exam Drills">
 
     <!-- HTML5 shim, for IE6-8 support of HTML5 elements -->
     <!--[if lt IE 9]>
@@ -45,40 +45,37 @@
 
     <div class="mb-1">
       <nav class="navbar navbar-expand-md navbar-light bg-light">
-        <button class="navbar-toggler navbar-toggler-right" type="button" data-toggle="collapse" data-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
-          <span class="navbar-toggler-icon"></span>
-        </button>
-        <a class="navbar-brand" href="{% url 'home' %}">CBED</a>
+        <a class="navbar-brand" href="https://www.barexamdrills.com">Bar Exam Drills</a>
 
-        <div class="collapse navbar-collapse" id="navbarSupportedContent">
-          <ul class="navbar-nav mr-auto">
-            <li class="nav-item active">
-              <a class="nav-link" href="{% url 'home' %}">Home <span class="sr-only">(current)</span></a>
-            </li>
-            <li class="nav-item">
-              <a class="nav-link" href="{% url 'about' %}">About</a>
-            </li>
-            {% if request.user.is_authenticated %}
-              <li class="nav-item">
-                {# URL provided by django-allauth/account/urls.py #}
-                <a class="nav-link" href="{% url 'users:detail' request.user.username  %}">{% trans "My Profile" %}</a>
-              </li>
-              <li class="nav-item">
-                {# URL provided by django-allauth/account/urls.py #}
-                <a class="nav-link" href="{% url 'account_logout' %}">{% trans "Sign Out" %}</a>
-              </li>
-            {% else %}
-              <li class="nav-item">
-                {# URL provided by django-allauth/account/urls.py #}
-                <a id="sign-up-link" class="nav-link" href="{% url 'account_signup' %}">{% trans "Sign Up" %}</a>
-              </li>
-              <li class="nav-item">
-                {# URL provided by django-allauth/account/urls.py #}
-                <a id="log-in-link" class="nav-link" href="{% url 'account_login' %}">{% trans "Sign In" %}</a>
-              </li>
-            {% endif %}
-          </ul>
-        </div>
+        {% comment %}
+          2026-12-05 — the public navbar was removed.
+
+          This host (api.barexamdrills.com) is the iOS app's API backend. Its
+          web pages were Cookiecutter boilerplate plus allauth's signup/login
+          forms, and they were reachable from anywhere on the internet. The
+          only browser page that still needs to render here is the
+          password-reset confirmation flow, which must NOT carry links to
+          pages that no longer exist on this host.
+
+          "Home", "About", "Sign Up" and "Sign In" are gone: the Home and
+          About URLs now redirect to https://www.barexamdrills.com and every
+          other allauth page redirects there too. Keeping the links would
+          have left a navbar full of dead ends — and the Sign In link led
+          straight to a 500 error, because "allauth.socialaccount" is not in
+          INSTALLED_APPS so the socialaccount template library cannot be
+          loaded from login.html.
+
+          The brand is a plain text link to the marketing site. No URL tags
+          are used here on purpose: the 'home'/'about' URL names still
+          exist, but they are redirects, and a navbar that links to a
+          redirect is just a slower way to reach the marketing site.
+
+          NOTE: this must stay a {% comment %} block and NOT a multi-line
+          {# ... #} comment. Django 3.1's tag_re has no DOTALL flag, so a
+          multi-line {# #} comment is not recognised as a comment at all —
+          it renders as literal text AND any template tags inside it are
+          executed.
+        {% endcomment %}
       </nav>
 
     </div>
@@ -92,7 +89,11 @@
       {% endif %}
 
       {% block content %}
-        <p>Use this document as a way to quick start any new project.</p>
+        {% comment %}
+          2026-12-05 — the Cookiecutter boilerplate ("Use this document as a
+          way to quick start any new project.") was removed. Every page that
+          extends base.html either overrides this block or is unreachable.
+        {% endcomment %}
       {% endblock content %}
 
     </div> <!-- /container -->
