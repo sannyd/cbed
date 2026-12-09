@@ -217,7 +217,12 @@ class HighScoreUserDetail(serializers.ModelSerializer):
     # 2026-12-09 — NextGen cohort flag. Exposed so the Scoreboard can
     # split the leaderboard into NextGen-only (NG 1-Choice / NG 2-Choice)
     # and legacy-MBE cohorts without the client needing a new build.
-    is_nextgen = serializers.BooleanField(read_only=True)
+    #
+    # Reads the DERIVED flag (`is_nextgen_cohort`), which is True when
+    # EITHER the admin flag is set OR the exam location is "NextGen".
+    # Reading the raw column here would miss a user whose location says
+    # NextGen but whose flag was never synced.
+    is_nextgen = serializers.BooleanField(source="is_nextgen_cohort", read_only=True)
 
     # 2026-12-09 — the label the iOS leaderboard row shows for a user.
     #
@@ -304,7 +309,7 @@ class HighScoreUserDetail(serializers.ModelSerializer):
     last_section_name = serializers.SerializerMethodField()
 
     def get_last_section_name(self, user):
-        if user.is_nextgen:
+        if user.is_nextgen_cohort:
             display = self.get_display_name(user)
             if display:
                 return display

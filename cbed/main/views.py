@@ -650,9 +650,18 @@ class ScoreBoardV111View(RetrieveAPIView):
         # NextGen cohort: enrolled in the NextGen curriculum. Flagged
         # independently of any legacy profile field, so these users never
         # have to fill in a legacy MBE section to appear correctly.
-        nextgen_students = all_students.filter(is_nextgen=True)
+        #
+        # `is_nextgen_cohort` is True when EITHER the admin flag is set
+        # OR the Settings "Exam location" is "NextGen" (case-insensitive).
+        # A raw `is_nextgen=True` filter would miss a user whose location
+        # says NextGen but whose flag has not been synced yet.
+        nextgen_students = all_students.filter(
+            Q(is_nextgen=True) | Q(exam_location__iexact="NextGen")
+        )
         # Legacy MBE cohort: everyone else.
-        legacy_students = all_students.filter(is_nextgen=False)
+        legacy_students = all_students.exclude(
+            Q(is_nextgen=True) | Q(exam_location__iexact="NextGen")
+        )
 
         return JsonResponse(
             {

@@ -39,6 +39,19 @@ class UserInfoSerializer(serializers.ModelSerializer):
     # screen reads this to decide whether to expose essay/mpt counters.
     is_email_zoom = serializers.BooleanField(source="is_tutor", read_only=True)
 
+    # 2026-12-09 — the server-side copy of the Settings screen's
+    # "Exam location". The client pushes it here so the backend can
+    # DETECT the NextGen cohort instead of relying only on the admin
+    # flag.
+    exam_location = serializers.CharField(
+        max_length=64, required=False, allow_blank=True)
+
+    # The DERIVED NextGen cohort flag: True when the exam location is
+    # "NextGen" OR the admin flag `is_nextgen` is set. Read-only, so a
+    # client cannot force itself onto the NextGen leaderboards.
+    is_nextgen = serializers.BooleanField(
+        source="is_nextgen_cohort", read_only=True)
+
     # Resolved section names. Mirrors the per-section FK columns above:
     # each SerializerMethodField reads the FK and pulls Section.name.
     current_drafting_section_name = serializers.SerializerMethodField()
@@ -105,10 +118,18 @@ class UserInfoSerializer(serializers.ModelSerializer):
             "current_ng_spt_section_name", "current_ng_lrpt_section_name",
             "current_ng_mcq_1_choice_section_name", "current_ng_mcq_2_choice_section_name",
             "is_email_zoom",
+            "exam_location",
+            "is_nextgen",
         ]
 
 
 class UserUpdateInfoSerializer(serializers.ModelSerializer):
+    # 2026-12-09 — the Settings screen's "Exam location". The client
+    # pushes it when the student changes it; `User.save()` then
+    # auto-syncs the NextGen cohort flag from it.
+    exam_location = serializers.CharField(
+        max_length=64, required=False, allow_blank=True)
+
     class Meta:
         model = User
         fields = [
@@ -118,6 +139,7 @@ class UserUpdateInfoSerializer(serializers.ModelSerializer):
             "phone_number",
             "essay_count",
             "mpt_count",
+            "exam_location",
         ]
 
 
