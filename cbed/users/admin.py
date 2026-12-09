@@ -29,6 +29,7 @@ class UserAdmin(auth_admin.UserAdmin):
                     "password",
                     "is_tutor",
                     "is_tutor_for_bed",
+                    "is_nextgen",
                     "essay_count",
                     "mpt_count",
                     "member_plan",
@@ -75,10 +76,11 @@ class UserAdmin(auth_admin.UserAdmin):
         "is_active",
         "is_tutor",
         "is_tutor_for_bed",
+        "is_nextgen",
         "member_plan",
         "membership",
         "last_login",
     ]
-    list_filter = ["is_staff", "is_tutor", "is_tutor_for_bed", "member_plan", "is_superuser", "is_active", "groups"]
+    list_filter = ["is_staff", "is_tutor", "is_tutor_for_bed", "is_nextgen", "member_plan", "is_superuser", "is_active", "groups"]
 
     search_fields = ["name", "email", "username"]
