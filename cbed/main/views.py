@@ -730,6 +730,10 @@ class ScoreBoardV111View(RetrieveAPIView):
                 #                 not take the NG 1-Choice curriculum, so
                 #                 they would only clutter this leaderboard.
                 #   ng_2_choice - NextGen users only, same reasoning.
+                #   counseling  - NextGen users only (IQS Counseling pill).
+                #   drafting    - NextGen users only (IQS Drafting pill).
+                #   spt         - NextGen users only (SPT pill).
+                #   lrpt        - NextGen users only (LRPT pill).
                 #   email_zoom  - unchanged from the cycle bucket above; the
                 #                 Email & Zoom cohort shows as normal.
                 #
@@ -737,6 +741,13 @@ class ScoreBoardV111View(RetrieveAPIView):
                 # untouched, so the currently-shipped iOS client keeps
                 # working exactly as before. A client that understands
                 # per-tab buckets uses these instead.
+                #
+                # IMPORTANT: these buckets are GLOBAL cohorts -- they are
+                # NOT scoped to an exam cycle. A client must therefore
+                # INTERSECT them with the selected exam-cycle cohort
+                # rather than replacing it. Substituting a global bucket
+                # for the selected cycle is what let Email & Zoom students
+                # leak into the "July" leaderboard.
                 # ----------------------------------------------------------------
                 "mbe": HighScoreUserDetail(
                     instance=legacy_students,
@@ -755,6 +766,26 @@ class ScoreBoardV111View(RetrieveAPIView):
                     many=True,
                 ).data,
                 "ng_2_choice": HighScoreUserDetail(
+                    instance=nextgen_students,
+                    many=True,
+                ).data,
+                # The other four NextGen pills. Same NextGen-only cohort
+                # as ng_1_choice / ng_2_choice: the NextGen curriculum is
+                # what these pills cover, so legacy MBE students do not
+                # belong on them.
+                "counseling": HighScoreUserDetail(
+                    instance=nextgen_students,
+                    many=True,
+                ).data,
+                "drafting": HighScoreUserDetail(
+                    instance=nextgen_students,
+                    many=True,
+                ).data,
+                "spt": HighScoreUserDetail(
+                    instance=nextgen_students,
+                    many=True,
+                ).data,
+                "lrpt": HighScoreUserDetail(
                     instance=nextgen_students,
                     many=True,
                 ).data,
