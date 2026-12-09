@@ -194,6 +194,27 @@ class User(AbstractUser):
     last_name = None  # type: ignore
     is_tutor = BooleanField(default=False)
     is_tutor_for_bed = BooleanField(default=False)
+    # 2026-12-09 — NextGen cohort flag.
+    #
+    # Marks a user as enrolled in the NextGen curriculum (NG 1-Choice /
+    # NG 2-Choice MCQ, IQS Drafting / Counseling, SPT, LRPT) rather than
+    # the legacy MBE drill track.
+    #
+    # This flag drives the Scoreboard leaderboards:
+    #   - The NG 1-Choice / NG 2-Choice tabs show ONLY NextGen users, so
+    #     legacy MBE students do not clutter those leaderboards.
+    #   - The MBE tab EXCLUDES NextGen users, so a NextGen student who
+    #     never touched the legacy MBE track does not appear there with a
+    #     meaningless MBE level.
+    #   - The Essays / M/PTs tabs and the Email & Zoom tab keep everyone,
+    #     because NextGen students still log integrated questions as
+    #     essays and still complete performance tests.
+    #
+    # It is a standalone boolean on purpose: it must NOT require the user
+    # to fill in any legacy profile field (no `current_mbe_section`, no
+    # `last_section_name`), so a NextGen student can be flagged purely by
+    # an admin action.
+    is_nextgen = BooleanField(default=False)
     essay_count = IntegerField(default=0)
     mpt_count = IntegerField(default=0)
 

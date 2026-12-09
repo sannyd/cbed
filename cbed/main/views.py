@@ -624,6 +624,36 @@ class ScoreBoardV111View(RetrieveAPIView):
     def get(self, request, *args, **kwargs):
         not_a_tutor = Q(is_tutor_for_bed=False)
         not_email_zoom = Q(is_tutor=False)  # Email & Zoom students get their own bucket
+
+        # 2026-12-09 — the student population used for the per-tab buckets.
+        #
+        # "All students" = everyone who is not a Bar Exam Drills tutor and
+        # holds a paid member plan OR the Email & Zoom package. Free-plan
+        # accounts are excluded, exactly as in the cycle buckets above.
+        student_population = (
+            Q(
+                member_plan__in=[
+                    MemberPlanChoices.BABY_BAR_JUNE,
+                    MemberPlanChoices.BABY_BAR_OCT,
+                    MemberPlanChoices.PRO_BAR_FEB,
+                    MemberPlanChoices.PRO_BAR_JULY,
+                ],
+                is_tutor_for_bed=False,
+                is_tutor=False,
+            )
+            | Q(
+                is_tutor=True,
+                is_tutor_for_bed=False,
+            )
+        )
+        all_students = self.queryset.filter(student_population)
+        # NextGen cohort: enrolled in the NextGen curriculum. Flagged
+        # independently of any legacy profile field, so these users never
+        # have to fill in a legacy MBE section to appear correctly.
+        nextgen_students = all_students.filter(is_nextgen=True)
+        # Legacy MBE cohort: everyone else.
+        legacy_students = all_students.filter(is_nextgen=False)
+
         return JsonResponse(
             {
                 "baby_bar_june": HighScoreUserDetail(
@@ -674,6 +704,58 @@ class ScoreBoardV111View(RetrieveAPIView):
                     instance=self.queryset.filter(
                         Q(is_tutor_for_bed=True)
                     ),
+                    many=True,
+                ).data,
+                # ----------------------------------------------------------------
+                # 2026-12-09 — per-TAB row sets.
+                #
+                # The six buckets above are keyed by EXAM CYCLE (member plan /
+                # Email & Zoom), and the shipped iOS client re-labels rows
+                # per SUBJECT chip without ever removing a row. That means
+                # one cycle's bucket is shown identically under MBE,
+                # NG 1-Choice, NG 2-Choice, Essays and M/PTs.
+                #
+                # The new buckets below are keyed by TAB instead, and apply
+                # the cohort rules the leaderboard needs:
+                #
+                #   mbe         - legacy MBE students only. NextGen-only
+                #                 users are excluded: they never took the
+                #                 legacy MBE track, so an MBE level on their
+                #                 row would be meaningless.
+                #   essays      - everyone. NextGen students log integrated
+                #                 questions as essays, so they belong here.
+                #   mpt         - everyone. NextGen students still complete
+                #                 performance tests.
+                #   ng_1_choice - NextGen users only. Legacy MBE students do
+                #                 not take the NG 1-Choice curriculum, so
+                #                 they would only clutter this leaderboard.
+                #   ng_2_choice - NextGen users only, same reasoning.
+                #   email_zoom  - unchanged from the cycle bucket above; the
+                #                 Email & Zoom cohort shows as normal.
+                #
+                # These are ADDITIVE: the six original cycle buckets are
+                # untouched, so the currently-shipped iOS client keeps
+                # working exactly as before. A client that understands
+                # per-tab buckets uses these instead.
+                # ----------------------------------------------------------------
+                "mbe": HighScoreUserDetail(
+                    instance=legacy_students,
+                    many=True,
+                ).data,
+                "essays": HighScoreUserDetail(
+                    instance=all_students,
+                    many=True,
+                ).data,
+                "mpt": HighScoreUserDetail(
+                    instance=all_students,
+                    many=True,
+                ).data,
+                "ng_1_choice": HighScoreUserDetail(
+                    instance=nextgen_students,
+                    many=True,
+                ).data,
+                "ng_2_choice": HighScoreUserDetail(
+                    instance=nextgen_students,
                     many=True,
                 ).data,
             }
