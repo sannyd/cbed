@@ -18,6 +18,23 @@ from cbed.main.enums import MemberPlanSimple
 from cbed.transactions.enums import MemberPlanChoices
 
 
+# The exam-location value that means "this student is on the NextGen
+# curriculum". Mirrors the iOS `ExamLocation.nextGen` raw value
+# ("NextGen") in SettingViewController.swift -- the client sends the raw
+# value, so the server matches on exactly that string.
+NEXTGEN_EXAM_LOCATION = "NextGen"
+
+
+def is_nextgen_location(location):
+    """True when an exam-location string means the NextGen curriculum.
+
+    Trims surrounding whitespace and compares case-insensitively, so
+    "NextGen", "nextgen" and " NextGen " all count, while "MPRE",
+    "UBE JX", "" and None do not.
+    """
+    return (location or "").strip().lower() == NEXTGEN_EXAM_LOCATION.lower()
+
+
 class User(AbstractUser):
     name = CharField(_("Name of User"), blank=True, max_length=255)
     avatar = ImageField(null=True, blank=True)
@@ -214,7 +231,15 @@ class User(AbstractUser):
     # to fill in any legacy profile field (no `current_mbe_section`, no
     # `last_section_name`), so a NextGen student can be flagged purely by
     # an admin action.
-    is_nextgen = BooleanField(default=False)
+    # 2026-12-09 — DERIVED from `exam_location` (see `save()`). Do not
+    # set this by hand: it is recomputed on every save.
+    is_nextgen = BooleanField(
+        default=False,
+        help_text=(
+            "Derived from Exam location: True when it is \"NextGen\", "
+            "False otherwise. Edit Exam location to change this."
+        ),
+    )
     # 2026-12-09 — the Settings screen's "Exam location" choice.
     #
     # The iOS app has always kept this in UserDefaults
@@ -224,12 +249,20 @@ class User(AbstractUser):
     # Values mirror the client's `ExamLocation` enum raw values:
     # "UBE JX", "MPRE", "Florida", "California", "Georgia", "NextGen".
     #
-    # It exists so the NextGen cohort can be DETECTED rather than only
-    # hand-flagged: `save()` auto-syncs `is_nextgen = True` whenever the
-    # location is "NextGen", and the Scoreboard treats a user as NextGen
-    # when EITHER this column says "NextGen" OR `is_nextgen` is already
-    # True.
-    exam_location = CharField(max_length=64, blank=True, default="")
+    # It is the SOURCE OF TRUTH for the NextGen cohort: `save()` keeps
+    # `is_nextgen` strictly in step with this column, so a student who
+    # taps "NextGen" out of curiosity can switch back with no app
+    # update. To put a student on the NextGen cohort, set the exam
+    # location to "NextGen" -- the flag follows automatically.
+    exam_location = CharField(
+        max_length=64,
+        blank=True,
+        default="",
+        help_text=(
+            "The Settings screen's \"Exam location\". Set it to "
+            "\"NextGen\" to put the student on the NextGen cohort."
+        ),
+    )
     essay_count = IntegerField(default=0)
     mpt_count = IntegerField(default=0)
 
@@ -244,40 +277,38 @@ class User(AbstractUser):
     last_login_user_agent = CharField(blank=True, default="", max_length=512)
 
     def save(self, *args, **kwargs):
-        """Auto-sync the NextGen cohort flag from the exam location.
+        """Keep the NextGen cohort flag strictly in step with the exam
+        location.
 
-        When the exam location is "NextGen" the user is on the NextGen
-        curriculum, so `is_nextgen` is set to True automatically. That
-        keeps the flag in step with the setting the student actually
-        chose, instead of requiring an admin action for every student.
+        `is_nextgen` is DERIVED, not independent: it is True exactly when
+        the exam location is "NextGen" (trimmed, case-insensitive), and
+        False for every other location -- including a blank one.
 
-        ONE DIRECTION ONLY. The flag is never CLEARED by this method:
-        an admin may flag a user as NextGen for reasons the client does
-        not know about (a migrated cohort, a manual correction), and a
-        later client push of a different exam location must not silently
-        undo that. Clearing is an explicit admin action.
+        TWO-WAY. Changing the location away from "NextGen" clears the
+        flag, so a student who tapped "NextGen" out of curiosity can
+        switch back and drop out of the NextGen cohort without an app
+        update. This is why the flag is derived rather than
+        hand-set: an admin who needs a student on the NextGen cohort
+        sets the exam location to "NextGen".
 
         The location is trimmed on the way in so the "NextGen" match
         cannot be defeated by a stray space.
         """
         self.exam_location = (self.exam_location or "").strip()
-        if self.exam_location.lower() == "NextGen".lower():
-            self.is_nextgen = True
+        self.is_nextgen = is_nextgen_location(self.exam_location)
         super().save(*args, **kwargs)
 
     @property
     def is_nextgen_cohort(self):
         """True when this user belongs to the NextGen cohort.
 
-        A user is NextGen when EITHER the admin flag `is_nextgen` is
-        True OR the exam location is "NextGen" (case-insensitive). The
-        flag is normally synced by `save()`, but the location is checked
-        independently so a row edited directly in the database (or
-        imported) is still classified correctly.
+        Derived from the exam location alone -- the same rule `save()`
+        applies to the `is_nextgen` column. Reading the location
+        directly (rather than the stored flag) means a row edited
+        straight in the database, or imported, is still classified
+        correctly even before it has been saved once.
         """
-        if self.is_nextgen:
-            return True
-        return (self.exam_location or "").strip().lower() == "nextgen"
+        return is_nextgen_location(self.exam_location)
 
     @property
     def member_plan_simple(self):

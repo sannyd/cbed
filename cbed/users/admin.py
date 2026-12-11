@@ -18,7 +18,13 @@ class UserAdmin(auth_admin.UserAdmin):
     #
     # Inherit the base class's readonly_fields rather than overwriting it, so
     # any read-only field Django's own UserAdmin defines is preserved.
-    readonly_fields = ("id",) + tuple(auth_admin.UserAdmin.readonly_fields)
+    # `is_nextgen` is read-only because it is DERIVED from
+    # `exam_location` on every save. Leaving it editable would let an
+    # admin tick the box with a non-NextGen location and have it
+    # silently revert on the next save. Edit "Exam location" instead.
+    readonly_fields = (
+        ("id", "is_nextgen") + tuple(auth_admin.UserAdmin.readonly_fields)
+    )
     fieldsets = (
         (
             None,
