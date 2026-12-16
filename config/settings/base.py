@@ -357,5 +357,12 @@ SIMPLE_JWT = {
 }
 
 BUNDLE_ID = "com.barexamdrills.app"
+# V261216 -- the Apple Developer team id.
+#
+# The AASA file (the Universal Links association) names the app as
+# `<bundle id>.<team id>`, and Apple checks that pairing against the
+# app's own entitlements.  It is read from the environment so the
+# value is not hard-coded here.
+APPLE_TEAM_ID = env("APPLE_TEAM_ID", default="")
 AUTO_RETRY_WRONG_ENV_REQUEST = True
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 10000

@@ -51,6 +51,19 @@ class UserInfoSerializer(serializers.ModelSerializer):
     # client cannot force itself onto the NextGen leaderboards.
     is_nextgen = serializers.BooleanField(
         source="is_nextgen_cohort", read_only=True)
+    # V261216 -- the viral referral loop.
+    #
+    # `referral_code` is the student's own shareable code, and the iOS
+    # app puts it in every share link.  `successful_referrals` is how
+    # many people they have brought in, and `has_mentor_badge` is
+    # whether that is at least one -- it earns the gold aura avatar
+    # style and the Mentor badge on the Scoreboard.
+    #
+    # `has_mentor_badge` is a model property, so it is exposed as a
+    # plain read-only field rather than a method.
+    referral_code = serializers.CharField(read_only=True)
+    successful_referrals = serializers.IntegerField(read_only=True)
+    has_mentor_badge = serializers.BooleanField(read_only=True)
 
     # Resolved section names. Mirrors the per-section FK columns above:
     # each SerializerMethodField reads the FK and pulls Section.name.
@@ -120,6 +133,12 @@ class UserInfoSerializer(serializers.ModelSerializer):
             "is_email_zoom",
             "exam_location",
             "is_nextgen",
+            # V261216 -- the viral referral loop.  These MUST be listed
+            # here or DRF drops them from the response entirely and the
+            # iOS app never sees them.
+            "referral_code",
+            "successful_referrals",
+            "has_mentor_badge",
         ]
 
 
@@ -182,11 +201,27 @@ class ReceiptSerializer(serializers.Serializer):
                 else:
                     raise ValidationError("Not supported product")
 
+                # V261216 -- the viral referral loop's attribution.
+                #
+                # The referral code and the campaign come from the
+                # request: the app sends the code it was launched with,
+                # so the purchase is attributed to the student who
+                # referred this one even if the referred student never
+                # finished the challenge drill.
+                referral_code = (
+                    self.context["request"].data.get("referral_code", "") or ""
+                ).strip().upper()[:8]
+                campaign = (
+                    self.context["request"].data.get("campaign", "") or ""
+                ).strip()[:64]
+
                 Transaction.objects.create(
                     user=user,
                     product=product_id,
                     ref=transaction_id,
                     info=json.dumps(result, indent=4),
+                    referral_code=referral_code,
+                    campaign=campaign,
                 )
 
                 if membership < now:

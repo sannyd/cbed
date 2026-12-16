@@ -49,7 +49,23 @@ AdminSite.index_title = "Bar Exam Drills administration"
 # the Cookiecutter pages from this host.
 MARKETING_URL = "https://www.barexamdrills.com"
 
+from cbed.users.apple_app_site_association import apple_app_site_association
+from cbed.users.views_referral import challenge_page, challenge_redirect
+
 urlpatterns = [
+    # V261216 -- the viral referral loop's public web surface.
+    #
+    # The challenge page is what a shared link points at: it renders an
+    # OpenGraph card so a link preview shows an image and a title, and
+    # it sends the visitor to the App Store with the referral code in
+    # the query string.
+    #
+    # The AASA file is what tells iOS which links open in the app.  It
+    # must be served at the well-known path with no file extension and
+    # as application/json.
+    path(".well-known/apple-app-site-association", apple_app_site_association),
+    path("challenge/<str:code>/", challenge_page),
+    path("challenge/<str:code>", challenge_redirect),
     # Redirect the root and about pages to the marketing site.
     path("", RedirectView.as_view(url=MARKETING_URL, permanent=False), name="home"),
     path(

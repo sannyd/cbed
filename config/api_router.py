@@ -11,6 +11,7 @@ from cbed.main.views import (
     SectionViewSet,
     GlobalConfigView, AllGlobalConfigView, SubscriptionPlanViewSet,
 )
+from cbed.users.api.referral_views import ReferralClaimView
 from cbed.users.api.views import PurchaseView, UserViewSet
 
 if settings.DEBUG:
@@ -32,4 +33,6 @@ urlpatterns = router.urls + [
     path("scoreboard-111", ScoreBoardV111View.as_view()),
     path("config", GlobalConfigView.as_view()),
     path("all-config", AllGlobalConfigView.as_view()),
+    # V261216 -- the viral referral loop's claim step.
+    path("referrals/claim", ReferralClaimView.as_view()),
 ]

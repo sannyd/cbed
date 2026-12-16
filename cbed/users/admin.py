@@ -40,6 +40,10 @@ class UserAdmin(auth_admin.UserAdmin):
                     "essay_count",
                     "mpt_count",
                     "member_plan",
+                    # V261216 -- the viral referral loop.
+                    "referral_code",
+                    "referred_by",
+                    "successful_referrals",
                     "current_mbe_section",
                     "current_mixed_mbe_section",
                     "current_fl_mcq_drill",

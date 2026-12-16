@@ -337,6 +337,12 @@ class HighScoreUserDetail(serializers.ModelSerializer):
             "is_email_zoom",
             "is_nextgen",
             "display_name",
+            # V261216 -- the viral referral loop.  The iOS Scoreboard
+            # shows a gold MENTOR badge on a student who has referred at
+            # least one person.
+            "referral_code",
+            "successful_referrals",
+            "has_mentor_badge",
         ]
 
 

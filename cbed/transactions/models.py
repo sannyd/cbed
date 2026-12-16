@@ -15,6 +15,15 @@ class Transaction(TimeStampedModel):
     ref = models.CharField(max_length=512, unique=True)
     info = models.TextField()
     is_refunded = models.BooleanField(default=False)
+    # V261216 -- the viral referral loop.
+    #
+    # `referral_code` is the code of the student who referred the
+    # BUYER, and `campaign` is the campaign the purchase came from.
+    # They are recorded on the transaction so a purchase can be
+    # attributed to the referral loop after the fact, even if the
+    # attribution code was never attached to the user's profile.
+    referral_code = models.CharField(max_length=8, blank=True, default="")
+    campaign = models.CharField(max_length=64, blank=True, default="")
 
 class AppStoreRawTransaction(TimeStampedModel):
     uuid = models.CharField(max_length=128, unique=True)

@@ -46,6 +46,28 @@ class User(AbstractUser):
         default=MemberPlanChoices.FREE,
     )
     membership = DateTimeField(default=timezone.now)
+    # V261216 -- the viral referral loop.
+    #
+    # `referral_code` is the student's own shareable code: 8 uppercase
+    # characters, unique, and NOT NULL so a code always exists.
+    #
+    # `referred_by` points at the student who referred THIS one.  It is
+    # set when the referred student finishes the 10-question challenge
+    # drill, not when they sign up -- so a referral only counts once
+    # the new student has actually done something.
+    #
+    # `successful_referrals` counts how many referred students have
+    # completed that drill.  It is the number that earns the Mentor
+    # badge and the gold aura avatar style.
+    referral_code = CharField(max_length=8, unique=True, db_index=True)
+    referred_by = ForeignKey(
+        "self",
+        blank=True,
+        null=True,
+        on_delete=SET_NULL,
+        related_name="referrals",
+    )
+    successful_referrals = IntegerField(default=0)
     current_mbe_section = ForeignKey(
         "main.Section",
         blank=True,
@@ -296,6 +318,11 @@ class User(AbstractUser):
         """
         self.exam_location = (self.exam_location or "").strip()
         self.is_nextgen = is_nextgen_location(self.exam_location)
+        # V261216 -- every user needs a referral code, including the
+        # ones created by a data import or a management command that
+        # never went through the registration serializer.
+        if not self.referral_code:
+            self.referral_code = self.generate_referral_code()
         super().save(*args, **kwargs)
 
     @property
@@ -309,6 +336,43 @@ class User(AbstractUser):
         correctly even before it has been saved once.
         """
         return is_nextgen_location(self.exam_location)
+    # The alphabet for a referral code: uppercase letters and digits,
+    # minus the characters people read aloud wrongly (0/O, 1/I/L).
+    # 8 characters from a 31-character alphabet is ~31**8 = 852
+    # billion possibilities, so a collision is not a practical concern
+    # -- but the generator still checks, because "not a practical
+    # concern" is how collisions happen.
+    REFERRAL_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+    @classmethod
+    def generate_referral_code(cls):
+        """Return an unused 8-character referral code.
+
+        It retries on the (vanishingly rare) collision rather than
+        raising, so a signup can never fail because of a code clash.
+        """
+        import secrets
+
+        for _ in range(50):
+            code = "".join(
+                secrets.choice(cls.REFERRAL_CODE_ALPHABET) for _ in range(8)
+            )
+            if not cls.objects.filter(referral_code=code).exists():
+                return code
+        # 50 collisions in a row means something is very wrong; fall
+        # back to a uuid-derived code rather than failing the signup.
+        import uuid
+
+        return uuid.uuid4().hex[:8].upper()
+
+    @property
+    def has_mentor_badge(self):
+        """True once the student has referred at least one person.
+
+        The Mentor badge and the gold aura avatar style are both
+        unlocked by this.
+        """
+        return self.successful_referrals >= 1
 
     @property
     def member_plan_simple(self):
