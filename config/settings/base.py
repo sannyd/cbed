@@ -363,6 +363,6 @@ BUNDLE_ID = "com.barexamdrills.app"
 # `<bundle id>.<team id>`, and Apple checks that pairing against the
 # app's own entitlements.  It is read from the environment so the
 # value is not hard-coded here.
-APPLE_TEAM_ID = env("APPLE_TEAM_ID", default="")
+APPLE_TEAM_ID = env("APPLE_TEAM_ID", default="5KQUA2VRMH")
 AUTO_RETRY_WRONG_ENV_REQUEST = True
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 10000
