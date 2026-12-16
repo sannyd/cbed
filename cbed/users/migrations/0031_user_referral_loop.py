@@ -73,7 +73,18 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="user",
             name="referral_code",
-            field=models.CharField(max_length=8, null=True, db_index=True),
+            # No `db_index` here on purpose.  On PostgreSQL, Django
+            # creates TWO indexes for a `db_index=True` varchar: the
+            # plain btree AND a `varchar_pattern_ops` "_like" index.
+            # Adding the field with `db_index=True` and then altering
+            # it to `unique=True` makes the ALTER try to create that
+            # "_like" index a second time, and Postgres rejects it
+            # with `relation ... already exists`.
+            #
+            # The final AlterField below adds `unique=True`, which
+            # creates the unique index that the referral lookup
+            # actually uses.
+            field=models.CharField(max_length=8, null=True),
         ),
         migrations.AddField(
             model_name="user",
@@ -98,6 +109,10 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name="user",
             name="referral_code",
-            field=models.CharField(db_index=True, max_length=8, unique=True),
+            # `db_index` is dropped here: `unique=True` already creates
+            # a unique index on the column, and keeping `db_index=True`
+            # as well would ask Postgres for a second, redundant
+            # btree index on top of it.
+            field=models.CharField(max_length=8, unique=True),
         ),
     ]

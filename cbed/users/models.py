@@ -59,7 +59,10 @@ class User(AbstractUser):
     # `successful_referrals` counts how many referred students have
     # completed that drill.  It is the number that earns the Mentor
     # badge and the gold aura avatar style.
-    referral_code = CharField(max_length=8, unique=True, db_index=True)
+    # `unique=True` already creates a unique index, so there is no
+    # `db_index` here -- a second, redundant btree index on top of
+    # the unique one buys nothing.
+    referral_code = CharField(max_length=8, unique=True)
     referred_by = ForeignKey(
         "self",
         blank=True,
