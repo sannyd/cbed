@@ -10,10 +10,10 @@
 # extension -- Apple rejects a file served as `text/plain` or with a
 # `.json` suffix.
 #
-# The `appID` is the app's bundle id and its Apple team id, joined by
-# a dot:
+# The `appID` is the Apple team id and the app's bundle id, joined by
+# a dot -- the TEAM id comes FIRST:
 #
-#     com.barexamdrills.app.<TEAM_ID>
+#     <TEAM_ID>.com.barexamdrills.app
 #
 # The team id is read from the environment so it is not hard-coded
 # here, and it falls back to the app's own bundle id so the file
@@ -33,11 +33,21 @@ from django.views.decorators.cache import never_cache
 
 
 def _app_id():
-    """The `appID` value: bundle id + team id."""
+    """The `appID` value: TEAM id + bundle id.
+
+    Apple's format is `TEAMID.BUNDLEID` -- the TEAM id comes FIRST.
+    The app's own entitlements list the associated domain as
+    `applinks:<host>`, and Apple checks the `appID` against the
+    provisioning profile's `application-identifier`, which is the
+    team id and the bundle id joined in that order.
+
+    Getting it backwards is silent: the AASA still serves, the file
+    still parses, and Universal Links simply never open the app.
+    """
     bundle_id = getattr(settings, "BUNDLE_ID", "com.barexamdrills.app")
     team_id = getattr(settings, "APPLE_TEAM_ID", "") or ""
     if team_id:
-        return f"{bundle_id}.{team_id}"
+        return f"{team_id}.{bundle_id}"
     return bundle_id
 
 
