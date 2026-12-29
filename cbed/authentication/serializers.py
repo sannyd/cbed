@@ -24,6 +24,7 @@ from cbed.authentication.sso_service import SSOService
 from cbed.main.consts import LevelNames
 from cbed.main.models import Level, Section
 from cbed.users.models import User
+from cbed.users.avatar_names import save_custom_avatar
 from config.exception import (
     SSOMissingEmailAddressException,
     UserIsDeactivatedException,
@@ -272,7 +273,13 @@ class RegisterSerializer(ModelSerializer):
         validated_data["password"] = make_password(password)
         validated_data["username"] = validated_data["email"]
 
+        # V261219 -- the avatar is stored after the user exists, so the
+        # upload can carry the owner's pk (avatar_custom_<pk>_<token>).
+        avatar_file = validated_data.pop("avatar", None)
+
         user = User.objects.create(**validated_data)
+        if avatar_file is not None:
+            save_custom_avatar(user, avatar_file)
         fill_up_profile(user)
         return user
 

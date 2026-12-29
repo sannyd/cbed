@@ -9,6 +9,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
 from cbed.transactions.models import MemberPlanChoices, Transaction
+from cbed.users.avatar_names import save_custom_avatar
 
 User = get_user_model()
 
@@ -160,6 +161,17 @@ class UserUpdateInfoSerializer(serializers.ModelSerializer):
             "mpt_count",
             "exam_location",
         ]
+
+    def update(self, instance, validated_data):
+        # V261219 -- store a student's own upload under an owner-tagged
+        # name (avatar_custom_<pk>_<token>) instead of the default
+        # avatar_<random>.jpg.  The file is popped out of validated_data
+        # so the model is not written twice.
+        avatar_file = validated_data.pop("avatar", None)
+        instance = super().update(instance, validated_data)
+        if avatar_file is not None:
+            save_custom_avatar(instance, avatar_file)
+        return instance
 
 
 class ReceiptSerializer(serializers.Serializer):
