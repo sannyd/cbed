@@ -8,14 +8,22 @@
 #
 #   (a) a brand-new Google user gets the Google picture
 #   (b) an existing user with their own picture keeps it
+#
+# Written with `unittest` rather than pytest: the production image
+# does not install pytest, so these have to run under
+# `manage.py test`.
+#
+#   docker compose -f production.yml run --rm --no-deps django \
+#     python manage.py test tests.test_sso_avatar
 
 from unittest.mock import patch
 
-import pytest
+from django.test import SimpleTestCase
 
 from cbed.authentication.serializers import SSOSerializer
 
 GOOGLE_EMAIL = "sso-avatar-test@example.com"
+GOOGLE_PICTURE = "https://lh3.googleusercontent.com/a/pic"
 
 
 class _FakeAvatarField:
@@ -23,7 +31,7 @@ class _FakeAvatarField:
 
     The serializer calls `auth_user.avatar.save(name, File(...))`.
     Recording the call is enough to prove whether the provider's
-    picture was used -- and it keeps the test off the media volume.
+    picture was used -- and it keeps the test off the media bucket.
     """
 
     def __init__(self):
@@ -57,7 +65,7 @@ def _run_sso(avatar_field):
 
     with patch(
         "cbed.authentication.serializers.SSOService.verify_google_auth",
-        return_value=(GOOGLE_EMAIL, "https://lh3.googleusercontent.com/a/pic", "Google Name"),
+        return_value=(GOOGLE_EMAIL, GOOGLE_PICTURE, "Google Name"),
     ), patch(
         "cbed.authentication.serializers.User.objects.get_or_create",
         return_value=(fake_user, False),
@@ -75,21 +83,23 @@ def _run_sso(avatar_field):
     return fake_user
 
 
-@pytest.mark.django_db
-def test_new_google_user_gets_google_picture():
-    """(a) A new user with no avatar is populated from Google."""
-    field = _FakeAvatarField()
-    _run_sso(field)
-    assert field.calls, "expected the Google picture to be saved for a new user"
+class SSOAvatarTests(SimpleTestCase):
+    def test_new_google_user_gets_google_picture(self):
+        """(a) A new user with no avatar is populated from Google."""
+        field = _FakeAvatarField()
+        _run_sso(field)
+        self.assertTrue(
+            field.calls,
+            "expected the Google picture to be saved for a new user",
+        )
 
-
-@pytest.mark.django_db
-def test_existing_user_keeps_own_picture():
-    """(b) An existing user's own picture survives a Google sign-in."""
-    field = _FakeAvatarField()
-    field._value = "avatar_4242_own_picture.jpg"
-    _run_sso(field)
-    assert not field.calls, (
-        "Google sign-in overwrote an existing avatar -- the provider's "
-        "picture must only fill in a missing one"
-    )
+    def test_existing_user_keeps_own_picture(self):
+        """(b) An existing user's own picture survives a Google sign-in."""
+        field = _FakeAvatarField()
+        field._value = "avatar_4242_own_picture.jpg"
+        _run_sso(field)
+        self.assertFalse(
+            field.calls,
+            "Google sign-in overwrote an existing avatar -- the provider's "
+            "picture must only fill in a missing one",
+        )
