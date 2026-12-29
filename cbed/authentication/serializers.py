@@ -328,7 +328,15 @@ class SSOSerializer(AppSerializer):
         if not auth_user.is_active:
             raise UserIsDeactivatedException()
 
-        if avatar_url:
+        # V261218 -- Google/Facebook's `picture` claim only ever FILLS
+        # in a missing avatar.
+        #
+        # This used to overwrite unconditionally, so a student who had
+        # uploaded their own photo and then signed in with Google had
+        # it replaced by the Google profile picture -- every sign-in,
+        # silently.  A custom upload is the student's choice and is
+        # always preferred over the provider's default.
+        if avatar_url and not auth_user.avatar:
             img_temp = NamedTemporaryFile(delete=True)
             img_temp.write(urlopen(avatar_url).read())
             img_temp.flush()
